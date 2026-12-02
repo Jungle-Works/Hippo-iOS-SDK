@@ -7,6 +7,12 @@
 
 import Foundation
 
+/// Shadows Foundation's NSLog inside this module so logs also show in Release
+/// builds' Xcode console (which only shows print output here).
+func NSLog(_ format: String, _ args: CVarArg...) {
+    print(String(format: format, arguments: args))
+}
+
 
 struct CallData {
     var peerData: User
