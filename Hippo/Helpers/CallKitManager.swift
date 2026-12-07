@@ -103,7 +103,7 @@ class CallKitManager: NSObject, CXProviderDelegate {
   
     /// How long an incoming call may ring unanswered. Matches how long the caller
     /// keeps re-sending the call (60 s), so a real call is not cut short.
-    static let incomingRingTimeout: TimeInterval = 60
+    static let incomingRingTimeout: TimeInterval = 30
 
     /// Ends the ringing if the call is still unanswered after the timeout, so a call
     /// whose hang-up was lost cannot ring forever.
