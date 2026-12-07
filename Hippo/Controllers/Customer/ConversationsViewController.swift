@@ -4160,13 +4160,12 @@ extension ConversationsViewController: HippoChannelDelegate {
     }
     
     func deleteTypingLabelSection() {
+        // isTypingSectionPresent() means the last section is the typing one, even when
+        // it is the only section (first message of a chat), so it must still be removed.
         guard isTypingLabelHidden, isTypingSectionPresent() else {
             return
         }
-        if tableViewChat.numberOfSections == 1{
-            return
-        }
-        
+
         let typingSectionIndex = IndexSet([tableViewChat.numberOfSections - 1])
         tableViewChat.deleteSections(typingSectionIndex, with: .none)
     }

@@ -1441,6 +1441,18 @@ struct WhatsappWidgetConfig{
             callUUID: uuid.uuidString
         )
 
+        // A late push for a call that already ended here (hung up, declined, timed out)
+        // must still be reported to CallKit (iOS requires it for every VoIP push), but
+        // it is ended at once instead of ringing with no hang-up left to stop it.
+        if HippoCallClient.shared.isCallAlreadyFinished(callUID: uuidString) {
+            NSLog("[HippoCall] VoIP push for a call that already ended -> not ringing muid=%@", uuidString)
+            CallKitManager.shared.reportIncomingCallWith(request: request) {
+                CallKitManager.shared.reportCallEnded(uuid: uuid, reason: .remoteEnded)
+                completion()
+            }
+            return
+        }
+
         // ✅ MUST be synchronous
         CallKitManager.shared.reportIncomingCallWith(
             request: request

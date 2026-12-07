@@ -39,6 +39,7 @@ class CallKitManager: NSObject, CXProviderDelegate {
         super.init()
         
         provider.setDelegate(self, queue: nil)
+        callKitController.callObserver.setDelegate(self, queue: nil) // TEMPORARY [CallKitDiag]
     }
     
     // MARK: - Methods
@@ -61,9 +62,11 @@ class CallKitManager: NSObject, CXProviderDelegate {
         update.supportsGrouping = false
         update.supportsUngrouping = false
 
-        provider.reportNewIncomingCall(with: uuid, update: update) { error in
+        provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
             if let error = error {
                 os_log(.error, "❌ CallKit incoming error: %{public}@", error.localizedDescription)
+            } else {
+                self?.scheduleRingTimeout(for: uuid)
             }
             completion()
         }
@@ -77,12 +80,14 @@ class CallKitManager: NSObject, CXProviderDelegate {
             os_log(.error, "OS_HIPPO>>>", "startNewOutgoingCall")
         }
 
+        NSLog("[CallKitDiag] start outgoing callUuid=%@ valid=%@", request.callUuid, "\(UUID(uuidString: request.callUuid) != nil)")
         let handle = CXHandle(type: .generic, value: request.peer.name)
         let startCallAction = CXStartCallAction(call: UUID(uuidString: request.callUuid) ?? UUID(), handle: handle)
         let transaction = CXTransaction(action: startCallAction)
 
         callKitController.request(transaction) { [weak self] (error) in
             DispatchQueue.main.async {
+                NSLog("[CallKitDiag] start outgoing request done uuid=%@ error=%@", request.callUuid, String(describing: error))
                 guard error == nil else {
                     print("Call Kit Error in starting call -> \(error.debugDescription)")
                     completion(false)
@@ -96,6 +101,28 @@ class CallKitManager: NSObject, CXProviderDelegate {
     }
     
   
+    /// How long an incoming call may ring unanswered. Matches how long the caller
+    /// keeps re-sending the call (60 s), so a real call is not cut short.
+    static let incomingRingTimeout: TimeInterval = 60
+
+    /// Ends the ringing if the call is still unanswered after the timeout, so a call
+    /// whose hang-up was lost cannot ring forever.
+    private func scheduleRingTimeout(for uuid: UUID) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + CallKitManager.incomingRingTimeout) { [weak self] in
+            guard let call = self?.callKitController.callObserver.calls.first(where: { $0.uuid == uuid }),
+                  !call.hasConnected, !call.hasEnded else {
+                return
+            }
+            HippoCallClient.shared.endUnansweredIncomingCall(callUID: uuid.uuidString)
+        }
+    }
+
+    /// Tells CallKit a call is over without running the decline flow, which would act
+    /// on whatever call is current. Used for pushes of calls that already finished.
+    func reportCallEnded(uuid: UUID, reason: CXCallEndedReason) {
+        provider.reportCall(with: uuid, endedAt: nil, reason: reason)
+    }
+
     func endCall(uuid: UUID) {
         let endAction = CXEndCallAction(call: uuid)
         let transaction = CXTransaction(action: endAction)
@@ -110,7 +137,13 @@ class CallKitManager: NSObject, CXProviderDelegate {
 
 
     // MARK: - CXProviderDelegate
+    func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
+        NSLog("[CallKitDiag] provider perform CXStartCallAction uuid=%@ (not handled before)", action.callUUID.uuidString)
+        action.fulfill()
+    }
+
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
+        NSLog("[CallKitDiag] provider perform CXEndCallAction uuid=%@", action.callUUID.uuidString)
         HippoCallClient.shared.actionFromCallKit(isAnswered: false, completion: { _ in })
         CallKitAudioBridge.shared.callEnded()
         action.fulfill()
@@ -138,6 +171,7 @@ class CallKitManager: NSObject, CXProviderDelegate {
     }
     
     func providerDidReset(_ provider: CXProvider) {
+        NSLog("[CallKitDiag] providerDidReset")
         CallKitAudioBridge.shared.reset()
     }
     
@@ -149,5 +183,14 @@ class CallKitManager: NSObject, CXProviderDelegate {
 }
 
 
+
+// TEMPORARY [CallKitDiag]: logs what iOS itself thinks the app's calls are.
+extension CallKitManager: CXCallObserverDelegate {
+    func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
+        NSLog("[CallKitDiag] iOS call changed uuid=%@ outgoing=%@ connected=%@ ended=%@ | all=%@",
+              call.uuid.uuidString, "\(call.isOutgoing)", "\(call.hasConnected)", "\(call.hasEnded)",
+              callObserver.calls.map { "\($0.uuid.uuidString.prefix(8)) out=\($0.isOutgoing) conn=\($0.hasConnected) ended=\($0.hasEnded)" }.joined(separator: ", "))
+    }
+}
 
 #endif
