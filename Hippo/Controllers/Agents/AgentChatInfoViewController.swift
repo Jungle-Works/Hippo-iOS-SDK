@@ -162,7 +162,7 @@ extension AgentChatInfoViewController {
         tableView.register(nib, forCellReuseIdentifier: "ChatInfoAgentTableViewCell")
         nib = UINib(nibName: "ChatInfoTagViewCell", bundle: FuguFlowManager.bundle)
         tableView.register(nib, forCellReuseIdentifier: "ChatInfoTagViewCell")
-        if hideUserInfo(){
+        if hideUserInfo() || !HippoConfig.shared.shouldShowUserInfoCard {
             self.agentChatInfoSections = [.media, .chatInfo, .channelActions]
         }else{
             self.agentChatInfoSections = [.userInfo,.media, .chatInfo, .channelActions]

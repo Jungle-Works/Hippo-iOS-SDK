@@ -415,6 +415,28 @@ struct WhatsappWidgetConfig{
         customSupportChatTabTitle = supportChat
     }
 
+    // MARK: - Agent chat info "User Info" card
+    // All shown by default. Must be set before the chat info screen is opened.
+    var showUserInfoName: Bool = true
+    var showUserInfoEmail: Bool = true
+    var showUserInfoMobile: Bool = true
+
+    /// Choose which fields the "User Info" card shows on the agent chat info screen (three dots in chat).
+    /// If all three are false, the whole card is hidden.
+    /// - Parameters:
+    ///   - isShowUserName: show the customer's name and picture
+    ///   - isShowEmail: show the customer's email
+    ///   - isShowMobile: show the customer's mobile number
+    public func setUserInfoVisibility(isShowUserName: Bool, isShowEmail: Bool, isShowMobile: Bool) {
+        showUserInfoName = isShowUserName
+        showUserInfoEmail = isShowEmail
+        showUserInfoMobile = isShowMobile
+    }
+
+    var shouldShowUserInfoCard: Bool {
+        return showUserInfoName || showUserInfoEmail || showUserInfoMobile
+    }
+
     public func setCredential(withAppSecretKey appSecretKey: String, appType: String? = nil, offering: Int = 0) {
         self.credentialType = FuguCredentialType.defaultType
         self.appSecretKey = appSecretKey

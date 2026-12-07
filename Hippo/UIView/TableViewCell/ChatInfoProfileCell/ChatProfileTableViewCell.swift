@@ -37,8 +37,35 @@ class ChatProfileTableViewCell: UITableViewCell {
         view_Location.isHidden = true
         userEmailTextView.text = data.customerEmail.isEmpty ? "NA" : data.customerEmail
         userNumberTextView.text = data.customerContactNumber.isEmpty ? "NA" : data.customerContactNumber
-        view_Email.isHidden = (BussinessProperty.current.shouldHideCustomerData ?? false) && HippoConfig.shared.agentDetail?.agentUserType == .agent  ? true : false
-        view_Phone.isHidden = (BussinessProperty.current.shouldHideCustomerData ?? false)  && HippoConfig.shared.agentDetail?.agentUserType == .agent ? true : false
+        let hideCustomerData = (BussinessProperty.current.shouldHideCustomerData ?? false) && HippoConfig.shared.agentDetail?.agentUserType == .agent
+        view_Email.isHidden = hideCustomerData || !HippoConfig.shared.showUserInfoEmail
+        view_Phone.isHidden = hideCustomerData || !HippoConfig.shared.showUserInfoMobile
+        setNameSectionVisible(HippoConfig.shared.showUserInfoName)
+    }
+
+    // The name/picture area isn't in a stack view, so when it's hidden the details area
+    // (email/phone) is pinned to the top of the card instead of below the name area.
+    private var detailsView: UIView? { return view_Email.superview?.superview }
+
+    private lazy var detailsTopToNameConstraint: NSLayoutConstraint? = {
+        guard let details = detailsView, let card = details.superview else { return nil }
+        return card.constraints.first { ($0.firstItem as? UIView) === details && $0.firstAttribute == .top }
+    }()
+
+    private lazy var detailsTopToCardConstraint: NSLayoutConstraint? = {
+        guard let details = detailsView, let card = details.superview else { return nil }
+        return details.topAnchor.constraint(equalTo: card.topAnchor, constant: 8)
+    }()
+
+    private func setNameSectionVisible(_ visible: Bool) {
+        userNameLabel.superview?.isHidden = !visible
+        if visible {
+            detailsTopToCardConstraint?.isActive = false
+            detailsTopToNameConstraint?.isActive = true
+        } else {
+            detailsTopToNameConstraint?.isActive = false
+            detailsTopToCardConstraint?.isActive = true
+        }
     }
     
     func setFonts(){
