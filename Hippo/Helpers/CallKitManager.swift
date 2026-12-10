@@ -151,7 +151,7 @@ class CallKitManager: NSObject, CXProviderDelegate {
     
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
         CallKitAudioBridge.shared.willAnswer()
-        HippoCallClient.shared.actionFromCallKit(isAnswered: true) { success in
+        HippoCallClient.shared.actionFromCallKit(isAnswered: true, callUUID: action.callUUID.uuidString) { success in
             if success {
                 action.fulfill()
                 CallKitAudioBridge.shared.answerFulfilled()

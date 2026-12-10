@@ -93,6 +93,13 @@ class CallManager {
         guard let currentUser = getCurrentUser() else {
             return
         }
+        // A tap while another call is ringing, connecting or just ended is ignored.
+        // The completion is not called: callers treat a failure as "hang up the current
+        // call" (or assert), which would end the call that is still running.
+        guard HippoCallClient.shared.canStartNewCall() else {
+            NSLog("[HippoCall] STOP: call tap ignored, another call is in progress or just ended")
+            return
+        }
 //        #if canImport(JitsiMeetSDK)
 //        let callToMake = Call(peer: peer, signalingClient: call.signallingClient, uID: call.muid, currentUser: currentUser, type: getCallTypeWith(localType: call.callType), link: "", jitsiUrl: HippoConfig.shared.jitsiUrl ?? "", transactionId: call.transactionId)
 //        #else
